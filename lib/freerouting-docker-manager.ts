@@ -65,11 +65,11 @@ export class FreeroutingDockerManager {
           {
             Image: "ghcr.io/tscircuit/freerouting:master",
             ExposedPorts: {
-              [`${this.port}/tcp`]: {},
+              "37864/tcp": {},
             },
             HostConfig: {
               PortBindings: {
-                [`${this.port}/tcp`]: [{ HostPort: `${this.port}` }],
+                "37864/tcp": [{ HostPort: `${this.port}` }],
               },
               AutoRemove: true,
             },
