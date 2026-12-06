@@ -1,4 +1,11 @@
-import { describe, test, expect, beforeAll, afterAll } from "bun:test"
+import {
+  describe,
+  test,
+  expect,
+  beforeAll,
+  afterAll,
+  setDefaultTimeout,
+} from "bun:test"
 import { exec } from "node:child_process"
 import { promisify } from "node:util"
 import { mkdirSync, existsSync } from "node:fs"
@@ -10,6 +17,8 @@ import {
   type DsnSession,
   convertDsnPcbToCircuitJson,
 } from "dsn-converter"
+
+setDefaultTimeout(60_000)
 
 const execAsync = promisify(exec)
 let containerId: string
@@ -40,8 +49,10 @@ describe("freerouting routing", () => {
   })
 
   afterAll(async () => {
-    await execAsync(`docker stop ${containerId}`)
-    await execAsync(`docker rm ${containerId}`)
+    if (containerId) {
+      await execAsync(`docker stop ${containerId}`)
+      await execAsync(`docker rm ${containerId}`)
+    }
 
     await execAsync("bun ./cli.ts config reset")
   })
