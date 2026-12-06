@@ -8,6 +8,10 @@ import { randomUUID } from "node:crypto"
 import { exec } from "node:child_process"
 import { promisify } from "node:util"
 import { readFileSync, writeFileSync } from "node:fs"
+import {
+  applyTraceThicknessToDsn,
+  parseNetTraceThicknessOption,
+} from "./lib/apply-trace-thickness"
 
 const execAsync = promisify(exec)
 
@@ -265,13 +269,37 @@ jobCommand
   .description("Upload design file for a job")
   .option("-j, --job-id <jobId>", "Job ID", config.get("lastJobId"))
   .requiredOption("-f, --file <file>", "Design file path")
+  .option(
+    "--trace-thickness <thickness>",
+    "Default trace thickness (e.g. 0.25mm, 250um, 10mil)",
+  )
+  .option(
+    "--net-trace-thickness <net=thickness>",
+    "Per-net trace thickness override (repeatable)",
+    (value: string, prev: string[]) => [...prev, value],
+    [] as string[],
+  )
   .action(async (opts: any) => {
     opts.jobId ??= config.get("lastJobId")
     if (!opts.jobId) {
       console.error("No job ID provided and no last job ID found in config")
       return
     }
-    const fileData = readFileSync(opts.file)
+    const rawFileData = readFileSync(opts.file)
+    const netTraceThickness =
+      opts.netTraceThickness?.length > 0
+        ? parseNetTraceThicknessOption(opts.netTraceThickness)
+        : undefined
+    const fileData =
+      opts.traceThickness !== undefined || netTraceThickness
+        ? Buffer.from(
+            applyTraceThicknessToDsn(rawFileData.toString("utf8"), {
+              defaultTraceThickness: opts.traceThickness,
+              netTraceThickness,
+            }),
+            "utf8",
+          )
+        : rawFileData
     const response = await axios.post(
       `${API_BASE}/v1/jobs/${opts.jobId}/input`,
       {
