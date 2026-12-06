@@ -2,6 +2,7 @@ import axios from "redaxios"
 import { readFileSync, existsSync } from "node:fs"
 import debug from "debug"
 import { FreeroutingDockerManager } from "./freerouting-docker-manager"
+import { applyTraceThicknessToDsn } from "./apply-trace-thickness"
 
 const log = debug("freerouting:route-using-local-freerouting")
 
@@ -19,14 +20,18 @@ const handleApiError = (error: any) => {
   throw error
 }
 
-interface RouteOptions {
+export interface RouteOptions {
   inputPath: string
   port?: number
+  traceThickness?: number | string
+  netTraceThickness?: Record<string, number | string>
 }
 
 export async function routeUsingLocalFreerouting({
   inputPath,
   port = 37864,
+  traceThickness,
+  netTraceThickness,
 }: RouteOptions): Promise<string> {
   if (!existsSync(inputPath)) {
     throw new Error(`Input file does not exist: ${inputPath}`)
@@ -88,7 +93,20 @@ export async function routeUsingLocalFreerouting({
 
     // Upload DSN file
     log("Uploading DSN file: %s", inputPath)
-    const fileData = readFileSync(inputPath)
+    const rawFileData = readFileSync(inputPath)
+    const hasTraceThicknessRequirements =
+      traceThickness !== undefined ||
+      (netTraceThickness !== undefined &&
+        Object.keys(netTraceThickness).length > 0)
+    const fileData = hasTraceThicknessRequirements
+      ? Buffer.from(
+          applyTraceThicknessToDsn(rawFileData.toString("utf8"), {
+            defaultTraceThickness: traceThickness,
+            netTraceThickness,
+          }),
+          "utf8",
+        )
+      : rawFileData
     await axios.post(
       `${API_BASE}/v1/jobs/${jobId}/input`,
       {

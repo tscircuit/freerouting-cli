@@ -1,7 +1,16 @@
 // tests/cli.test.ts
-import { describe, test, expect, beforeAll, afterAll } from "bun:test"
+import {
+  describe,
+  test,
+  expect,
+  beforeAll,
+  afterAll,
+  setDefaultTimeout,
+} from "bun:test"
 import { exec } from "node:child_process"
 import { promisify } from "node:util"
+
+setDefaultTimeout(60_000)
 
 const execAsync = promisify(exec)
 let containerId: string
@@ -26,8 +35,10 @@ describe("freerouting CLI", () => {
 
   afterAll(async () => {
     // Stop and remove container
-    await execAsync(`docker stop ${containerId}`)
-    await execAsync(`docker rm ${containerId}`)
+    if (containerId) {
+      await execAsync(`docker stop ${containerId}`)
+      await execAsync(`docker rm ${containerId}`)
+    }
 
     // Reset CLI config
     await execAsync("bun ./cli.ts config reset")
